@@ -11,30 +11,11 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
+from stsage.common import node_name, save_json
+
 OBSERVATION_TYPES = ["AMBULATORY OBSERVATION", "EU OBSERVATION", "DIRECT OBSERVATION"]
 EXCLUDED_DISCHARGE_LOCATIONS = ["AGAINST ADVICE"]
 TRANSFER_LOCATIONS = ["ACUTE HOSPITAL", "HEALTHCARE FACILITY"]
-
-def node_name(subject_id, hadm_id):
-    return f"{int(subject_id)}_{int(hadm_id)}"
-
-def _json_default(obj):
-    if isinstance(obj, np.integer):
-        return int(obj)
-    if isinstance(obj, np.floating):
-        return float(obj)
-    if isinstance(obj, np.bool_):
-        return bool(obj)
-    if isinstance(obj, np.ndarray):
-        return obj.tolist()
-    if isinstance(obj, tuple):
-        return list(obj)
-    return str(obj)
-
-def save_json(obj, path):
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, "w") as f:
-        json.dump(obj, f, indent=2, default=_json_default)
 
 def load_admissions(hosp_dir):
     cols = ["subject_id", "hadm_id", "admittime", "dischtime", "admission_type",

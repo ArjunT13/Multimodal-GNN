@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+out/
+*.npz
+*.npy
+cohort*.csv
+*.csv.gz
+*.h5
+*.pth
+*.pt
+*.ckpt
