@@ -24,7 +24,8 @@ def main(argv=None, reader=None):
         todo = todo.head(args.limit)
     print(f"{len(todo)} unique ECGs")
 
-    encoder = get_encoder(args.encoder, checkpoint=args.checkpoint, device=args.device)
+    encoder = get_encoder(args.encoder, checkpoint=args.checkpoint, device=args.device,
+                          repo=args.repo, merl_arch=args.merl_arch)
     print(f"Encoder: {encoder.describe()}")
 
     manifest = []
@@ -84,8 +85,10 @@ def parse_args(argv=None):
     p.add_argument("--ecg_dir", required=True, help="MIMIC-IV-ECG root (paths in record_list.csv are relative to it)")
     p.add_argument("--cohort_dir", required=True, help="output folder of build_cohort.py")
     p.add_argument("--out_dir", required=True)
-    p.add_argument("--encoder", choices=["pclr"], default="pclr")
-    p.add_argument("--checkpoint", required=True, help="PCLR.h5, or its SavedModel folder")
+    p.add_argument("--encoder", choices=["pclr", "merl"], default="pclr")
+    p.add_argument("--checkpoint", required=True, help="PCLR.h5, or the MERL checkpoint")
+    p.add_argument("--repo", default=None, help="clone of the MERL repository (--encoder merl)")
+    p.add_argument("--merl_arch", choices=["resnet", "vit"], default="resnet")
     p.add_argument("--batch_size", type=int, default=32, help="records per forward pass")
     p.add_argument("--device", default="auto")
     p.add_argument("--overwrite", action="store_true")

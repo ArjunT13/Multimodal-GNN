@@ -23,7 +23,7 @@ frozen PCLR encoder; EHR steps are two 24-hour bins of labs, medications and dem
 | `stsage/graph.py` | similarity graph (Gaussian kernel; top-percent or kNN), homophily |
 | `stsage/data.py` | node arrays (ECG sequences + hours, EHR bins), training-set scaling |
 | `stsage/engine.py` | full-batch training, early stopping, prediction, input perturbations |
-| `stsage/ecg_encoders.py` | PCLR preprocessing and inference, WFDB reading |
+| `stsage/ecg_encoders.py` | PCLR (default) and MERL encoders, WFDB reading |
 | `stsage/common.py`, `stsage/config.py` | shared helpers, command-line options, run configuration |
 | `stsage/stats.py`, `stsage/baselines.py` | metrics, patient-level bootstrap, Holm; LR / GBM baselines |
 
@@ -41,6 +41,10 @@ PCLR is a 1-D convolutional ResNet over the raw 12-lead signal (10 s in millivol
 per lead), pretrained with patient-contrastive learning on over 3 million ECGs; each ECG becomes a
 320-number vector. The weights are released in the ml4h repository (GPL-3.0) as a Keras file, so
 the ECG extraction step uses TensorFlow (preinstalled on Kaggle). Everything else is PyTorch.
+
+MERL (Liu et al., ICML 2024) is available as an alternative encoder for comparison:
+`--encoder merl --repo <clone of github.com/cheliu-computation/MERL-ICML2024> --checkpoint <MERL weights>`.
+It uses the MIMIC lead order, a per-lead z-score and mean-pools the encoder's feature map.
 
 ## Run
 

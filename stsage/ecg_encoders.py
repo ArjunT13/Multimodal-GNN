@@ -88,7 +88,72 @@ class PCLREncoder(ECGEncoder):
                 "output": "global-average-pooled 'embed' layer"}
 
 
-def get_encoder(name="pclr", checkpoint=None, device="auto"):
-    if name != "pclr":
-        raise ValueError(f"unknown encoder {name}")
-    return PCLREncoder(checkpoint, device=device)
+# MERL (Liu et al., ICML 2024): ResNet18 / ViT from github.com/cheliu-computation/MERL-ICML2024
+def _load_state_dict(path):
+    import torch
+
+    ckpt = torch.load(path, map_location="cpu", weights_only=True)
+    if isinstance(ckpt, dict):
+        for key in ("model", "state_dict", "model_state_dict"):
+            if key in ckpt and isinstance(ckpt[key], dict):
+                ckpt = ckpt[key]
+                break
+    return {k.replace("module.", "").replace("encoder.", ""): v for k, v in ckpt.items()}
+
+
+class MERLEncoder(ECGEncoder):
+    name = "merl"
+
+    def __init__(self, repo, checkpoint, arch="resnet", device="auto"):
+        import sys
+
+        import torch
+
+        self.torch = torch
+        if device == "auto":
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.device = torch.device(device)
+        utils = os.path.join(os.path.abspath(repo), "utils")
+        if utils not in sys.path:
+            sys.path.insert(0, utils)
+        if arch == "resnet":
+            import resnet1d  # from the MERL repository
+
+            model = resnet1d.ResNet18() if hasattr(resnet1d, "ResNet18") else resnet1d.ResNet34()
+        else:
+            import vit1d  # from the MERL repository
+
+            model = vit1d.vit_base(num_leads=12)
+        state = _load_state_dict(checkpoint)
+        result = model.load_state_dict(state, strict=False)
+        print(f"[merl] {len(state)} checkpoint keys, {len(result.missing_keys)} missing, "
+              f"{len(result.unexpected_keys)} unexpected")
+        if len(result.missing_keys) > 0.2 * len(model.state_dict()):
+            raise RuntimeError("more than 20% of the model's weights are missing from the checkpoint")
+        self.model = model.to(self.device).eval()
+        self.dim = int(self.embed(np.zeros((1, 12, 5000), np.float32)).shape[1])
+
+    def preprocess(self, signal, fs, sig_names):
+        x = np.nan_to_num(signal, nan=0.0, posinf=0.0, neginf=0.0)
+        x = (x - x.mean(axis=0, keepdims=True)) / (x.std(axis=0, keepdims=True) + 1e-6)
+        return x.T[None].astype(np.float32)  # (1, leads, samples)
+
+    def embed(self, batch):
+        torch = self.torch
+        with torch.no_grad():
+            out = self.model(torch.from_numpy(np.ascontiguousarray(batch)).float().to(self.device))
+            if isinstance(out, (tuple, list)):
+                out = out[0]
+            if out.dim() == 3:  # (batch, channels, time) feature map
+                out = out.mean(dim=-1)
+            return out.float().cpu().numpy()
+
+
+def get_encoder(name="pclr", checkpoint=None, device="auto", repo=None, merl_arch="resnet"):
+    if name == "pclr":
+        return PCLREncoder(checkpoint, device=device)
+    if name == "merl":
+        if not repo:
+            raise ValueError("--encoder merl needs --repo (a clone of the MERL repository)")
+        return MERLEncoder(repo, checkpoint, arch=merl_arch, device=device)
+    raise ValueError(f"unknown encoder {name}")
